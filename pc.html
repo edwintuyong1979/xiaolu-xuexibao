@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小鹿错题本 · 单机网页版学习工作台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #F4F6F9;
+      color: #1E293B;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    .handwriting-font {
+      font-family: "KaiTi", "STKaiti", "Comic Sans MS", cursive, sans-serif;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-sheet {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部主导航栏 -->
+  <header class="no-print bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-xl shadow-sm">
+        🦌
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base font-extrabold text-slate-800 tracking-tight">小鹿错题本 · 单机网页版</h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">本地存储已启用</span>
+        </div>
+        <p class="text-xs text-slate-400">举一反三变式训练 · 主动复盘 · 护眼纸质打印</p>
+      </div>
+    </div>
+
+    <!-- 顶部操作区 -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <button onclick="openCreateModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+        <span>+ 录入新错题</span>
+      </button>
+
+      <button onclick="togglePrintPreview()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+        <span>🖨️ 生成打印练习单</span>
+      </button>
+
+      <button onclick="exportBackupJson()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+        导出备份
+      </button>
+
+      <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+        导入恢复
+        <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
+      </label>
+
+      <button onclick="openSettingsModal()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-xs font-semibold transition cursor-pointer">
+        ⚙️ AI 设置
+      </button>
+    </div>
+  </header>
+
+  <!-- 打印练习单专用视图（平时隐藏，点击“生成打印练习单”或 Ctrl+P 时展示） -->
+  <div id="print-sheet" class="hidden max-w-4xl w-full mx-auto bg-white p-8 my-6 rounded-2xl shadow-md border border-slate-200 space-y-6">
+    <div class="no-print flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-xl p-3.5">
+      <div class="text-xs text-indigo-900">
+        <span class="font-bold">📄 打印练习单预览：</span>已自动整理当前选中的错题及同考点变式题，含作答留白区与卷尾参考答案。
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+          立即打印 / 另存 PDF
+        </button>
+        <button onclick="togglePrintPreview()" class="px-3 py-1.5 rounded-lg bg-white text-slate-600 border border-slate-200 text-xs font-semibold cursor-pointer">
+          返回工作台
+        </button>
+      </div>
+    </div>
+    <div id="print-sheet-content" class="space-y-6"></div>
+  </div>
+
+  <!-- 三栏式主学习工作台 -->
+  <div id="workspace-main" class="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1480px] w-full mx-auto">
+
+    <!-- 左栏（3列）：学科筛选、错因统计与学习目标 -->
+    <aside class="lg:col-span-3 space-y-4">
+      <!-- 孩子档案与目标进度 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">👦</span>
+            <div>
+              <div class="text-sm font-extrabold text-slate-800">乐乐 · 四年级</div>
+              <div class="text-[11px] text-slate-400">单机本地档案</div>
+            </div>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">坚持 5 天 🔥</span>
+        </div>
+
+        <div class="space-y-1.5 pt-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-600 font-medium">今日变式攻克目标</span>
+            <span id="sidebar-goal-text" class="font-bold text-amber-600">2 / 3 题</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="sidebar-goal-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 rounded-full transition-all duration-300" style="width: 66%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1 text-center">
+          <div class="bg-amber-50/70 rounded-xl p-2.5 border border-amber-100">
+            <div id="count-pending-stat" class="text-lg font-extrabold text-amber-600">0</div>
+            <div class="text-[11px] text-slate-500">待攻克错题</div>
+          </div>
+          <div class="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-100">
+            <div id="count-mastered-stat" class="text-lg font-extrabold text-emerald-600">0</div>
+            <div class="text-[11px] text-slate-500">已掌握错题</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 学科导航 -->
+      <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-2xs space-y-1">
+        <div class="px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider">学科分类</div>
+        <button onclick="setSubject('all')" data-subj="all" class="subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 transition cursor-pointer">
+          <span>📚 全部学科</span>
+          <span id="badge-subj-all" class="bg-white px-2 py-0.5 rounded-full text-[11px] shadow-2xs">0</span>
+        </button>
+        <button onclick="setSubject('math')" data-subj="math" class="subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+          <span>📐 数学</span>
+          <span id="badge-subj-math" class="text-[11px] text-slate-400">0</span>
+        </button>
+        <button onclick="setSubject('english')" data-subj="english" class="subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+          <span>🔤 英语</span>
+          <span id="badge-subj-english" class="text-[11px] text-slate-400">0</span>
+        </button>
+        <button onclick="setSubject('chinese')" data-subj="chinese" class="subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+          <span>📖 语文</span>
+          <span id="badge-subj-chinese" class="text-[11px] text-slate-400">0</span>
+        </button>
+      </div>
+
+      <!-- 错因分布诊断 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-2.5">
+        <div class="text-xs font-extrabold text-slate-800">🎯 错因分布诊断</div>
+        <div id="reason-summary-list" class="space-y-2 text-xs"></div>
+      </div>
+    </aside>
+
+    <!-- 中栏（4列）：错题列表、状态切换与搜索 -->
+    <section class="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col max-h-[calc(100vh-105px)]">
+      <div class="space-y-3 pb-3 border-b border-slate-100 shrink-0">
+        <!-- 状态 Tab -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button onclick="setStatusTab('pending')" id="tab-btn-pending" class="py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-2xs transition cursor-pointer">
+            🔥 待攻克
+          </button>
+          <button onclick="setStatusTab('mastered')" id="tab-btn-mastered" class="py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition cursor-pointer">
+            ✅ 已掌握
+          </button>
+        </div>
+
+        <!-- 搜索框 -->
+        <div class="relative">
+          <input id="search-keyword" type="text" oninput="renderMistakeFeed()" placeholder="搜索题干、考点或错因..."
+            class="w-full rounded-xl bg-slate-50 border border-slate-200 pl-8 pr-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:bg-white transition" />
+          <span class="text-slate-400 text-xs absolute left-2.5 top-2.5">🔍</span>
+        </div>
+      </div>
+
+      <!-- 错题卡片滚动流 -->
+      <div id="mistake-feed-list" class="flex-1 overflow-y-auto custom-scroll space-y-2.5 pt-3 pr-1">
+        <!-- 动态渲染 -->
+      </div>
+    </section>
+
+    <!-- 右栏（5列）：深度复盘、一句话笔记与“举一反三”相似题工作区 -->
+    <section id="detail-workspace" class="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs overflow-y-auto custom-scroll max-h-[calc(100vh-105px)] space-y-4">
+      <!-- 动态渲染当前选中错题详情 -->
+    </section>
+
+  </div>
+
+  <!-- ==================== 弹窗 1：录入新错题 ==================== -->
+  <div id="create-modal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-800">➕ 录入新错题（保存至本地）</h3>
+        <button onclick="closeCreateModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">学科</label>
+          <select id="new-subject" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold">
+            <option value="math">📐 数学</option>
+            <option value="english">🔤 英语</option>
+            <option value="chinese">📖 语文</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">错因标签</label>
+          <select id="new-reason" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold">
+            <option value="计算粗心">计算粗心</option>
+            <option value="审题漏条件">审题漏条件</option>
+            <option value="概念不清">概念不清</option>
+            <option value="完全没思路">完全没思路</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">核心考点</label>
+          <input id="new-topic" type="text" placeholder="如：小数乘法" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">原题题干 <span class="text-rose-500">*</span></label>
+        <textarea id="new-question" rows="3" placeholder="输入或粘贴错题题干内容..." class="w-full rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs leading-relaxed focus:outline-none focus:border-amber-500 focus:bg-white"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">标准答案</label>
+          <input id="new-answer" type="text" placeholder="如：12.6" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">上传原题截图/照片（可选）</label>
+          <input id="new-image-file" type="file" accept="image/*" onchange="handleNewImageFile(event)" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100" />
+        </div>
+      </div>
+
+      <div id="new-image-preview-wrap" class="hidden">
+        <img id="new-image-preview" src="" alt="预览" class="max-h-36 rounded-xl border border-slate-200 object-contain bg-slate-50" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">分步解析 / 易错点提示</label>
+        <textarea id="new-analysis" rows="2" placeholder="简写解题步骤或易错提醒..." class="w-full rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-xs focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeCreateModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">取消</button>
+        <button onclick="saveCreatedMistake()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm cursor-pointer">保存错题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：粘贴导入外部 AI 生成的相似题 JSON ==================== -->
+  <div id="import-variants-modal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">📥 导入 AI 生成的相似练习题</h3>
+        <button onclick="closeImportVariantsModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        将外部 AI 工具返回的 JSON 数组粘贴到下方（支持直接点击“填入示例题”快速测试）。格式包含 <code class="bg-slate-100 px-1 rounded">question</code>、<code class="bg-slate-100 px-1 rounded">options</code>（可选）、<code class="bg-slate-100 px-1 rounded">answer</code>、<code class="bg-slate-100 px-1 rounded">explanation</code>。
+      </p>
+      <div class="flex justify-end">
+        <button onclick="fillSampleVariantsJson()" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">⚡ 填入一段测试相似题 JSON</button>
+      </div>
+      <textarea id="variants-json-input" rows="7" placeholder='[{"question":"变式题干...","options":["A. ...","B. ..."],"answer":"B","explanation":"解析..."}]'
+        class="w-full rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeImportVariantsModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">取消</button>
+        <button onclick="applyImportedVariants()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">确认导入变式题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：AI 直连 API 设置 ==================== -->
+  <div id="settings-modal" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-800">⚙️ 单机 AI 出题设置</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        不填 Key 也可免费使用“复制提示词 → 粘贴外部 AI → 导入变式题”零配置流程；若填写 OpenAI 兼容接口 Key，可直接在网页内一键生成相似题。Key 仅存本地浏览器。
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">API Base URL</label>
+          <input id="cfg-base-url" type="text" placeholder="https://api.openai.com/v1" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">API Key</label>
+          <input id="cfg-api-key" type="password" placeholder="sk-..." class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">模型名称</label>
+          <input id="cfg-model" type="text" placeholder="gpt-4o-mini" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">取消</button>
+        <button onclick="saveAiSettings()" class="px-5 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold cursor-pointer">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast-banner" class="no-print hidden fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const DB_KEY = 'xiaolu_pc_standalone_v1';
+
+    const INITIAL_DB = {
+      todayGoalDone: 2,
+      aiConfig: {
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: '',
+        model: 'gpt-4o-mini'
+      },
+      mistakes: [
+        {
+          id: 'pc_1',
+          subject: 'math',
+          reason: '审题漏条件',
+          topic: '长方形剪最大正方形面积',
+          status: 'pending',
+          createdAt: '今天 18:20',
+          question: '一张长方形彩纸长 15 厘米，宽 8 厘米。从这张纸上剪下一个最大的正方形，剩下图形的面积是多少平方厘米？',
+          rawNote: '原卷算式：15 × 8 = 120（平方厘米）✗ 忘记剪掉正方形',
+          answer: '56',
+          analysis: '剪下的最大正方形边长等于长方形的宽（8 厘米）。剩下长方形的长为 15 - 8 = 7 厘米，宽仍为 8 厘米，所以面积为 7 × 8 = 56 平方厘米。',
+          kidReflection: '',
+          imageData: null,
+          variants: [
+            {
+              id: 'pv_1_1',
+              question: '在一张长 12 厘米、宽 7 厘米的长方形彩纸上剪一个最大的正方形，剩下部分的面积是多少平方厘米？（只填数字）',
+              options: null,
+              answer: '35',
+              explanation: '最大正方形边长为 7 厘米，剩下长方形长 12 - 7 = 5 厘米，宽 7 厘米，面积 = 5 × 7 = 35 平方厘米。',
+              solved: false,
+              userInput: ''
+            },
+            {
+              id: 'pv_1_2',
+              question: '从长 10 厘米、宽 6 厘米的长方形纸上剪下一个最大的正方形，这个正方形的边长是（  ）。',
+              options: ['A. 10 厘米', 'B. 6 厘米', 'C. 4 厘米', 'D. 16 厘米'],
+              answer: 'B',
+              explanation: '长方形中剪最大正方形，边长等于较短的一条边（宽 6 厘米），选 B。',
+              solved: false,
+              userInput: ''
+            }
+          ]
+        },
+        {
+          id: 'pc_2',
+          subject: 'english',
+          reason: '概念不清',
+          topic: '一般过去时（不规则动词）',
+          status: 'pending',
+          createdAt: '昨天 19:45',
+          question: '— What did you do last Sunday?\n— I ______ (go) to the science museum with my family.',
+          rawNote: '原卷作答：goed ✗ 误把不规则动词当成规则动词加 ed',
+          answer: 'went',
+          analysis: 'last Sunday 表示“上周日”，句子时态为一般过去时。go 的过去式是不规则变化 went。',
+          kidReflection: '我把 go 当成普通动词加 ed 了，以后要牢记 go → went！',
+          imageData: null,
+          variants: [
+            {
+              id: 'pv_2_1',
+              question: 'My brother ______ a kite in the park yesterday afternoon.',
+              options: ['A. fly', 'B. flyed', 'C. flew', 'D. flies'],
+              answer: 'C',
+              explanation: 'yesterday afternoon 提示一般过去时，fly 的过去式为 flew，选 C。',
+              solved: false,
+              userInput: ''
+            },
+            {
+              id: 'pv_2_2',
+              question: '填空写出动词过去式：We ______ (see) many interesting animals at the zoo last week.',
+              options: null,
+              answer: 'saw',
+              explanation: 'last week 提示一般过去时，see 的过去式是 saw。',
+              solved: false,
+              userInput: ''
+            }
+          ]
+        },
+        {
+          id: 'pc_3',
+          subject: 'math',
+          reason: '计算粗心',
+          topic: '乘法分配律简便计算',
+          status: 'mastered',
+          createdAt: '本周二已攻克',
+          question: '用简便方法计算：125 × (80 + 8)',
+          rawNote: '原卷算式：125 × 80 + 8 = 10008 ✗ 8 漏乘 125',
+          answer: '11000',
+          analysis: '根据乘法分配律 a × (b + c) = a × b + a × c，125 × 80 + 125 × 8 = 10000 + 1000 = 11000。',
+          kidReflection: '括号里的每一项都要乘 125，不能漏乘！',
+          imageData: null,
+          variants: [
+            {
+              id: 'pv_3_1',
+              question: '计算 25 × (40 + 4) 的结果是（  ）。（只填数字）',
+              options: null,
+              answer: '1100',
+              explanation: '25 × 40 + 25 × 4 = 1000 + 100 = 1100。',
+              solved: true,
+              userInput: '1100'
+            }
+          ]
+        }
+      ]
+    };
+
+    let db = null;
+    let state = {
+      subject: 'all',
+      statusTab: 'pending',
+      selectedId: null,
+      tempNewImage: null
+    };
+
+    function init() {
+      const saved = localStorage.getItem(DB_KEY);
+      if (saved) {
+        try {
+          db = JSON.parse(saved);
+        } catch (e) {
+          db = JSON.parse(JSON.stringify(INITIAL_DB));
+        }
+      } else {
+        db = JSON.parse(JSON.stringify(INITIAL_DB));
+      }
+
+      if (!db.aiConfig) {
+        db.aiConfig = { baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini' };
+      }
+
+      const firstPending = db.mistakes.find(m => m.status === 'pending') || db.mistakes[0];
+      state.selectedId = firstPending ? firstPending.id : null;
+
+      renderAll();
+    }
+
+    function saveDb() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+
+    function renderAll() {
+      renderSidebarStats();
+      renderMistakeFeed();
+      renderDetailWorkspace();
+    }
+
+    function renderSidebarStats() {
+      const pending = db.mistakes.filter(m => m.status === 'pending');
+      const mastered = db.mistakes.filter(m => m.status === 'mastered');
+
+      document.getElementById('count-pending-stat').textContent = pending.length;
+      document.getElementById('count-mastered-stat').textContent = mastered.length;
+
+      const done = Math.min(db.todayGoalDone || 0, 3);
+      document.getElementById('sidebar-goal-text').textContent = `${done} / 3 题`;
+      document.getElementById('sidebar-goal-bar').style.width = `${Math.round((done / 3) * 100)}%`;
+
+      document.getElementById('badge-subj-all').textContent = db.mistakes.length;
+      document.getElementById('badge-subj-math').textContent = db.mistakes.filter(m => m.subject === 'math').length;
+      document.getElementById('badge-subj-english').textContent = db.mistakes.filter(m => m.subject === 'english').length;
+      document.getElementById('badge-subj-chinese').textContent = db.mistakes.filter(m => m.subject === 'chinese').length;
+
+      const reasons = ['计算粗心', '审题漏条件', '概念不清', '完全没思路'];
+      const total = Math.max(1, db.mistakes.length);
+      document.getElementById('reason-summary-list').innerHTML = reasons.map(r => {
+        const cnt = db.mistakes.filter(m => m.reason === r).length;
+        const pct = Math.round((cnt / total) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="font-semibold text-slate-700">${r}</span>
+              <span class="text-slate-400">${cnt} 题 (${pct}%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-500 rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setSubject(subj) {
+      state.subject = subj;
+      document.querySelectorAll('.subj-nav').forEach(btn => {
+        if (btn.getAttribute('data-subj') === subj) {
+          btn.className = 'subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 transition cursor-pointer';
+        } else {
+          btn.className = 'subj-nav w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer';
+        }
+      });
+      renderMistakeFeed();
+    }
+
+    function setStatusTab(tab) {
+      state.statusTab = tab;
+      const pBtn = document.getElementById('tab-btn-pending');
+      const mBtn = document.getElementById('tab-btn-mastered');
+      if (tab === 'pending') {
+        pBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-2xs transition cursor-pointer';
+        mBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition cursor-pointer';
+      } else {
+        mBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-2xs transition cursor-pointer';
+        pBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition cursor-pointer';
+      }
+      renderMistakeFeed();
+    }
+
+    function renderMistakeFeed() {
+      const kw = (document.getElementById('search-keyword')?.value || '').trim().toLowerCase();
+      const list = db.mistakes.filter(m => {
+        if (m.status !== state.statusTab) return false;
+        if (state.subject !== 'all' && m.subject !== state.subject) return false;
+        if (kw && !`${m.question} ${m.topic} ${m.reason}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const container = document.getElementById('mistake-feed-list');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 text-center text-xs text-slate-400 space-y-1">
+            <div class="text-3xl">📭</div>
+            <div class="font-semibold text-slate-600">当前分类下暂无错题</div>
+            <div>可点击右上角“+ 录入新错题”或切换筛选标签</div>
+          </div>
+        `;
+        return;
+      }
+
+      const subjLabel = { math: '📐 数学', english: '🔤 英语', chinese: '📖 语文' };
+      container.innerHTML = list.map(m => {
+        const active = m.id === state.selectedId;
+        const solvedVariants = (m.variants || []).filter(v => v.solved).length;
+        const totalVariants = (m.variants || []).length;
+        return `
+          <div onclick="selectMistake('${m.id}')" class="p-3.5 rounded-2xl border transition cursor-pointer space-y-2 ${active ? 'border-amber-400 bg-amber-50/40 shadow-2xs' : 'border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200'}">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-slate-700 border border-slate-200/80">${subjLabel[m.subject] || '学科'}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-600">${escapeHtml(m.reason)}</span>
+              </div>
+              <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(m.createdAt)}</span>
+            </div>
+            <p class="text-xs font-semibold text-slate-800 line-clamp-2 leading-relaxed">${escapeHtml(m.question)}</p>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+              <span class="truncate max-w-[165px]">考点：${escapeHtml(m.topic)}</span>
+              <span class="font-bold ${m.status === 'mastered' ? 'text-emerald-600' : 'text-amber-600'}">
+                ${m.status === 'mastered' ? '✅ 已掌握' : `变式 ${solvedVariants}/${totalVariants}`}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectMistake(id) {
+      state.selectedId = id;
+      renderMistakeFeed();
+      renderDetailWorkspace();
+    }
+
+    function renderDetailWorkspace() {
+      const box = document.getElementById('detail-workspace');
+      const m = db.mistakes.find(x => x.id === state.selectedId);
+      if (!m) {
+        box.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs space-y-2">
+          <div class="text-4xl">📝</div>
+          <div>请选择左侧一道错题开始复盘与举一反三训练</div>
+        </div>`;
+        return;
+      }
+
+      const variants = m.variants || [];
+      const allSolved = variants.length > 0 && variants.every(v => v.solved);
+
+      box.innerHTML = `
+        <!-- 顶部状态与流转操作 -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">${escapeHtml(m.topic)}</span>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600">错因：${escapeHtml(m.reason)}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleMasteredStatus('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${m.status === 'mastered' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+              ${m.status === 'mastered' ? '设为待攻克' : '✓ 标记已掌握'}
+            </button>
+            <button onclick="deleteMistakeById('${m.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-50 transition cursor-pointer">
+              删除
+            </button>
+          </div>
+        </div>
+
+        <!-- 原题展示区 -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+          <div class="text-[11px] font-bold text-slate-400">原题题干</div>
+          <div class="text-sm font-semibold text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(m.question)}</div>
+          ${m.imageData ? `<img src="${m.imageData}" alt="原题图" class="max-h-48 rounded-xl border border-slate-200 bg-white object-contain" />` : ''}
+          ${m.rawNote ? `<div class="handwriting-font text-xs text-rose-600 bg-rose-50/80 px-3 py-2 rounded-xl border border-rose-100">${escapeHtml(m.rawNote)}</div>` : ''}
+          <div class="pt-1 text-xs text-slate-700 space-y-1">
+            <div><strong class="text-emerald-700">标准答案：</strong>${escapeHtml(m.answer)}</div>
+            <div class="text-slate-600 leading-relaxed"><strong class="text-slate-800">解析点拨：</strong>${escapeHtml(m.analysis || '先理清题意与已知条件，再分步作答。')}</div>
+          </div>
+        </div>
+
+        <!-- 孩子主动复盘区：一句话讲清错因 -->
+        <div class="bg-amber-50/50 rounded-2xl p-3.5 border border-amber-200/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-extrabold text-amber-900">💬 孩子一句话复盘（为什么错？下次怎么防？）</label>
+            <button onclick="saveKidReflection('${m.id}')" class="text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg transition cursor-pointer">
+              保存笔记
+            </button>
+          </div>
+          <input id="kid-reflection-input" type="text" value="${escapeHtml(m.kidReflection || '')}" placeholder="让孩子用自己的话写下一句避坑提醒..."
+            class="w-full rounded-xl bg-white border border-amber-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <!-- 举一反三：双模式 AI 生成相似题 -->
+        <div class="space-y-3 pt-1">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-800">🎯 举一反三 · 相似练习题</h3>
+              <p class="text-[11px] text-slate-400">支持复制提示词粘贴外部 AI 导入，或直连 API 自动生成</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="copyPromptForMistake('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer">
+                📋 复制出题提示词
+              </button>
+              <button onclick="openImportVariantsModal()" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold transition cursor-pointer">
+                📥 粘贴导入变式题
+              </button>
+              <button onclick="generateVariantsViaApi('${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition cursor-pointer">
+                ✨ API 自动出题
+              </button>
+            </div>
+          </div>
+
+          ${allSolved ? `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 font-bold flex items-center justify-between">
+              <span>🎉 本组相似变式题已全部答对！</span>
+              <span class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">已攻克</span>
+            </div>
+          ` : ''}
+
+          <div class="space-y-3">
+            ${variants.length === 0 ? `
+              <div class="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 space-y-2">
+                <div>当前错题还没有相似变式题</div>
+                <div class="text-[11px]">点击上方“复制出题提示词”去外部 AI 生成后“粘贴导入”，或点击“API 自动出题”。</div>
+              </div>
+            ` : variants.map((v, idx) => `
+              <div class="rounded-2xl border p-4 space-y-2.5 ${v.solved ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200 bg-white'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold ${v.solved ? 'text-emerald-700' : 'text-indigo-700'}">变式题 ${idx + 1}</span>
+                  <span class="text-[11px] font-bold ${v.solved ? 'text-emerald-600' : 'text-slate-400'}">${v.solved ? '✓ 已做对' : '待作答'}</span>
+                </div>
+
+                <div class="text-xs font-semibold text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(v.question)}</div>
+
+                ${Array.isArray(v.options) && v.options.length > 0 ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    ${v.options.map(opt => {
+                      const letter = opt.trim().charAt(0).toUpperCase();
+                      const isPicked = v.userInput && v.userInput.toUpperCase() === letter;
+                      return `
+                        <button onclick="gradeChoiceVariant('${m.id}', '${v.id}', '${letter}')" class="text-left px-3 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${isPicked && v.solved ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold' : 'bg-slate-50 hover:bg-amber-50 border-slate-200 text-slate-700'}">
+                          ${escapeHtml(opt)}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="flex items-center gap-2">
+                    <input id="var-input-${v.id}" type="text" value="${escapeHtml(v.userInput || '')}" placeholder="输入答案..."
+                      class="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-semibold focus:outline-none focus:border-indigo-500 focus:bg-white" />
+                    <button onclick="gradeTextVariant('${m.id}', '${v.id}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+                      提交判分
+                    </button>
+                  </div>
+                `}
+
+                <div id="var-fb-${v.id}" class="${v.solved ? '' : 'hidden'} rounded-xl p-2.5 text-xs leading-relaxed ${v.solved ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                  ${v.solved ? `<strong>✅ 回答正确！</strong>${escapeHtml(v.explanation || '')}` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function saveKidReflection(mistakeId) {
+      const m = db.mistakes.find(x => x.id === mistakeId);
+      if (!m) return;
+      m.kidReflection = document.getElementById('kid-reflection-input').value.trim();
+      saveDb();
+      showToast('💬 孩子复盘笔记已保存到本地');
+    }
+
+    function gradeChoiceVariant(mistakeId, variantId, letter) {
+      const m = db.mistakes.find(x => x.id === mistakeId);
+      const v = m.variants.find(x => x.id === variantId);
+      v.userInput = letter;
+      const fb = document.getElementById(`var-fb-${variantId}`);
+      if (letter.toUpperCase() === String(v.answer).trim().toUpperCase()) {
+        v.solved = true;
+        db.todayGoalDone = (db.todayGoalDone || 0) + 1;
+        checkAutoMaster(m);
+        saveDb();
+        renderAll();
+        showToast('🎉 答对啦！变式题已攻克');
+      } else {
+        fb.classList.remove('hidden');
+        fb.className = 'rounded-xl p-2.5 text-xs leading-relaxed bg-rose-50 text-rose-700 border border-rose-200';
+        fb.innerHTML = `<strong>💡 再想想：</strong>${escapeHtml(v.explanation || '请重新审题并核对计算步骤。')}`;
+      }
+    }
+
+    function gradeTextVariant(mistakeId, variantId) {
+      const m = db.mistakes.find(x => x.id === mistakeId);
+      const v = m.variants.find(x => x.id === variantId);
+      const val = document.getElementById(`var-input-${variantId}`).value.trim();
+      v.userInput = val;
+      const fb = document.getElementById(`var-fb-${variantId}`);
+      if (!val) {
+        showToast('请先输入答案再提交');
+        return;
+      }
+      if (val.toLowerCase() === String(v.answer).trim().toLowerCase()) {
+        v.solved = true;
+        db.todayGoalDone = (db.todayGoalDone || 0) + 1;
+        checkAutoMaster(m);
+        saveDb();
+        renderAll();
+        showToast('🎉 回答正确！');
+      } else {
+        fb.classList.remove('hidden');
+        fb.className = 'rounded-xl p-2.5 text-xs leading-relaxed bg-rose-50 text-rose-700 border border-rose-200';
+        fb.innerHTML = `<strong>❌ 还不完全对：</strong>${escapeHtml(v.explanation || `参考答案：${v.answer}`)}`;
+      }
+    }
+
+    function checkAutoMaster(m) {
+      if (m.variants && m.variants.length > 0 && m.variants.every(v => v.solved)) {
+        m.status = 'mastered';
+        m.createdAt = '刚刚变式全对攻克';
+      }
+    }
+
+    function toggleMasteredStatus(id) {
+      const m = db.mistakes.find(x => x.id === id);
+      if (!m) return;
+      m.status = m.status === 'pending' ? 'mastered' : 'pending';
+      saveDb();
+      renderAll();
+      showToast(m.status === 'mastered' ? '✅ 已归档至“已掌握”' : '已移回“待攻克”');
+    }
+
+    function deleteMistakeById(id) {
+      db.mistakes = db.mistakes.filter(x => x.id !== id);
+      if (state.selectedId === id) {
+        state.selectedId = db.mistakes[0] ? db.mistakes[0].id : null;
+      }
+      saveDb();
+      renderAll();
+      showToast('已删除错题');
+    }
+
+    // 录入新错题弹窗
+    function openCreateModal() {
+      state.tempNewImage = null;
+      document.getElementById('new-topic').value = '';
+      document.getElementById('new-question').value = '';
+      document.getElementById('new-answer').value = '';
+      document.getElementById('new-analysis').value = '';
+      document.getElementById('new-image-file').value = '';
+      document.getElementById('new-image-preview-wrap').classList.add('hidden');
+      document.getElementById('create-modal').classList.remove('hidden');
+    }
+
+    function closeCreateModal() {
+      document.getElementById('create-modal').classList.add('hidden');
+    }
+
+    function handleNewImageFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          state.tempNewImage = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('new-image-preview').src = state.tempNewImage;
+          document.getElementById('new-image-preview-wrap').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveCreatedMistake() {
+      const q = document.getElementById('new-question').value.trim();
+      if (!q) {
+        showToast('请先填写原题题干');
+        return;
+      }
+      const item = {
+        id: 'pc_' + Date.now(),
+        subject: document.getElementById('new-subject').value,
+        reason: document.getElementById('new-reason').value,
+        topic: document.getElementById('new-topic').value.trim() || '校内综合考点',
+        status: 'pending',
+        createdAt: '刚刚录入',
+        question: q,
+        rawNote: '',
+        answer: document.getElementById('new-answer').value.trim() || '见解析',
+        analysis: document.getElementById('new-analysis').value.trim() || '',
+        kidReflection: '',
+        imageData: state.tempNewImage,
+        variants: []
+      };
+      db.mistakes.unshift(item);
+      state.statusTab = 'pending';
+      state.selectedId = item.id;
+      saveDb();
+      closeCreateModal();
+      renderAll();
+      showToast('✅ 新错题已保存到本地');
+    }
+
+    // 外部 AI 提示词与导入
+    function copyPromptForMistake(id) {
+      const m = db.mistakes.find(x => x.id === id);
+      if (!m) return;
+      const prompt = `请为一名小学四年级学生生成 2 道同考点变式练习题。
+原题：${m.question}
+考点：${m.topic}
+孩子错因：${m.reason}
+
+请严格只输出合法的 JSON 数组（不要包含 Markdown 代码块符号），格式如下：
+[
+  {
+    "question": "变式题干",
+    "options": ["A. 选项1", "B. 选项2", "C. 选项3", "D. 选项4"],
+    "answer": "B",
+    "explanation": "简明解析"
+  },
+  {
+    "question": "填空变式题干（只填数字或词）",
+    "options": null,
+    "answer": "答案",
+    "explanation": "简明解析"
+  }
+]`;
+      const ta = document.createElement('textarea');
+      ta.value = prompt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋 已复制出题提示词，粘贴给外部 AI 即可');
+    }
+
+    function openImportVariantsModal() {
+      document.getElementById('variants-json-input').value = '';
+      document.getElementById('import-variants-modal').classList.remove('hidden');
+    }
+
+    function closeImportVariantsModal() {
+      document.getElementById('import-variants-modal').classList.add('hidden');
+    }
+
+    function fillSampleVariantsJson() {
+      const sample = [
+        {
+          question: '学校操场一侧长 100 米，每隔 5 米插一面彩旗（两端都插），一共要插多少面彩旗？（只填数字）',
+          options: null,
+          answer: '21',
+          explanation: '间隔数 = 100 ÷ 5 = 20，两端都插需加 1，共 21 面。'
+        },
+        {
+          question: '下面哪种情况需要“间隔数 + 1”？',
+          options: ['A. 封闭圆形花坛种树', 'B. 路的一侧两端都栽树', 'C. 只栽一端', 'D. 两端都不栽'],
+          answer: 'B',
+          explanation: '直线上两端都栽树时，棵数 = 间隔数 + 1，选 B。'
+        }
+      ];
+      document.getElementById('variants-json-input').value = JSON.stringify(sample, null, 2);
+    }
+
+    function applyImportedVariants() {
+      const m = db.mistakes.find(x => x.id === state.selectedId);
+      if (!m) return;
+      const raw = document.getElementById('variants-json-input').value.trim();
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+      try {
+        const arr = JSON.parse(cleaned);
+        if (!Array.isArray(arr) || arr.length === 0) {
+          showToast('JSON 需为非空数组');
+          return;
+        }
+        m.variants = arr.map((item, i) => ({
+          id: `imp_${Date.now()}_${i}`,
+          question: item.question || '变式练习题',
+          options: Array.isArray(item.options) && item.options.length > 0 ? item.options : null,
+          answer: String(item.answer || ''),
+          explanation: item.explanation || '',
+          solved: false,
+          userInput: ''
+        }));
+        m.status = 'pending';
+        saveDb();
+        closeImportVariantsModal();
+        renderAll();
+        showToast(`📥 成功导入 ${m.variants.length} 道相似变式题`);
+      } catch (e) {
+        showToast('❌ JSON 格式解析失败，请检查括号与引号');
+      }
+    }
+
+    // API 直连出题
+    async function generateVariantsViaApi(id) {
+      const m = db.mistakes.find(x => x.id === id);
+      if (!m) return;
+      if (!db.aiConfig || !db.aiConfig.apiKey) {
+        showToast('未配置 API Key，请先点右上角“⚙️ AI 设置”或使用“复制提示词”');
+        return;
+      }
+      showToast('✨ 正在调用 AI 生成相似题...');
+      try {
+        const endpoint = `${db.aiConfig.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${db.aiConfig.apiKey}`
+          },
+          body: JSON.stringify({
+            model: db.aiConfig.model || 'gpt-4o-mini',
+            messages: [
+              { role: 'system', content: '你是一位小学老师，请仅输出合法 JSON 数组，不要多余解释。' },
+              { role: 'user', content: `根据原题“${m.question}”（考点：${m.topic}，错因：${m.reason}）生成2道变式题，每项包含 question, options(数组或null), answer, explanation。` }
+            ],
+            temperature: 0.5
+          })
+        });
+        const data = await resp.json();
+        const content = data.choices?.[0]?.message?.content || '';
+        const cleaned = content.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+        const arr = JSON.parse(cleaned);
+        m.variants = arr.map((item, i) => ({
+          id: `api_${Date.now()}_${i}`,
+          question: item.question,
+          options: Array.isArray(item.options) ? item.options : null,
+          answer: String(item.answer),
+          explanation: item.explanation || '',
+          solved: false,
+          userInput: ''
+        }));
+        saveDb();
+        renderAll();
+        showToast('🎉 AI 相似题已生成');
+      } catch (err) {
+        showToast('❌ API 请求或解析失败，可改用“复制提示词”方式');
+      }
+    }
+
+    // 设置弹窗
+    function openSettingsModal() {
+      document.getElementById('cfg-base-url').value = db.aiConfig.baseUrl || 'https://api.openai.com/v1';
+      document.getElementById('cfg-api-key').value = db.aiConfig.apiKey || '';
+      document.getElementById('cfg-model').value = db.aiConfig.model || 'gpt-4o-mini';
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function saveAiSettings() {
+      db.aiConfig = {
+        baseUrl: document.getElementById('cfg-base-url').value.trim() || 'https://api.openai.com/v1',
+        apiKey: document.getElementById('cfg-api-key').value.trim(),
+        model: document.getElementById('cfg-model').value.trim() || 'gpt-4o-mini'
+      };
+      saveDb();
+      closeSettingsModal();
+      showToast('⚙️ AI 设置已保存到本地');
+    }
+
+    // 打印练习单预览
+    function togglePrintPreview() {
+      const sheet = document.getElementById('print-sheet');
+      const main = document.getElementById('workspace-main');
+      const isHidden = sheet.classList.contains('hidden');
+      if (isHidden) {
+        renderPrintSheet();
+        sheet.classList.remove('hidden');
+        main.classList.add('hidden');
+      } else {
+        sheet.classList.add('hidden');
+        main.classList.remove('hidden');
+      }
+    }
+
+    function renderPrintSheet() {
+      const items = db.mistakes.filter(m => m.status === 'pending');
+      const targetList = items.length > 0 ? items : db.mistakes;
+      const container = document.getElementById('print-sheet-content');
+
+      container.innerHTML = `
+        <div class="text-center border-b-2 border-slate-800 pb-3">
+          <h2 class="text-lg font-extrabold">🦌 小鹿错题本 · 举一反三巩固练习单</h2>
+          <p class="text-xs text-slate-500 mt-1">学生：乐乐 &nbsp;&nbsp;|&nbsp;&nbsp; 日期：${new Date().toLocaleDateString('zh-CN')} &nbsp;&nbsp;|&nbsp;&nbsp; 共 ${targetList.length} 组错题</p>
+        </div>
+
+        ${targetList.map((m, idx) => `
+          <div class="border-b border-dashed border-slate-300 pb-4 space-y-2.5">
+            <div class="text-sm font-bold text-slate-900">${idx + 1}. 【${escapeHtml(m.topic)} · 易错点：${escapeHtml(m.reason)}】</div>
+            <div class="text-xs text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(m.question)}</div>
+            <div class="h-14 rounded-lg border border-slate-200 bg-slate-50/40 px-3 py-1.5 text-[11px] text-slate-400">原题订正与草稿区：</div>
+            ${(m.variants || []).map((v, vi) => `
+              <div class="pl-3 border-l-2 border-indigo-400 text-xs space-y-1">
+                <div class="font-semibold text-indigo-900">变式 ${vi + 1}：${escapeHtml(v.question)}</div>
+                ${Array.isArray(v.options) ? `<div class="text-slate-600">${v.options.join(' &nbsp;&nbsp; ')}</div>` : ''}
+                <div class="h-8 rounded border border-slate-200 px-2 py-1 text-[10px] text-slate-400">作答：</div>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}
+
+        <div class="pt-2 space-y-1.5 text-xs text-slate-600">
+          <div class="font-bold text-slate-800">【卷尾参考答案】</div>
+          ${targetList.map((m, idx) => `
+            <div>${idx + 1}. 原题答案：<strong>${escapeHtml(m.answer)}</strong> ${m.variants && m.variants[0] ? `| 变式1答案：<strong>${escapeHtml(m.variants[0].answer)}</strong>` : ''}</div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // 导出与导入 JSON 备份
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `小鹿错题本_备份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📤 已导出 JSON 备份文件');
+    }
+
+    function importBackupJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.mistakes)) {
+            db = parsed;
+            state.selectedId = db.mistakes[0] ? db.mistakes[0].id : null;
+            saveDb();
+            renderAll();
+            showToast('✅ 数据备份已恢复');
+          } else {
+            showToast('❌ 无效的备份文件');
+          }
+        } catch (err) {
+          showToast('❌ 读取 JSON 失败');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
